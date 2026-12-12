@@ -9,6 +9,7 @@ import transforms.Mat4;
 import transforms.Mat4Identity;
 import transforms.Point2D;
 import transforms.Point3D;
+import transforms.Vec2D;
 
 import java.awt.Color;
 import java.util.List;
@@ -71,6 +72,44 @@ public final class WireframeMeshRenderer implements MeshRenderer {
         rasterizeClippedSegment(point1.mul(viewProjection), point2.mul(viewProjection), color);
     }
 
+    public record ScreenHit(double edgeDistance, boolean insideBounds) {}
+    public ScreenHit hitTest(Solid solid, Mat4 model, Camera camera, Mat4 projection, double x, double y) {
+        Mat4 transform = model.mul(camera.getViewMatrix()).mul(projection);
+        IndexBuffer indices = solid.getIndexBuffer();
+        VertexBuffer vertices = solid.getVertexBuffer();
+        double best = Double.POSITIVE_INFINITY;
+        double minX = Double.POSITIVE_INFINITY;
+        double minY = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        double maxY = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < indices.size(); i += 2) {
+            Point3D point1 = vertices.get(indices.get(i)).mul(transform);
+            Point3D point2 = vertices.get(indices.get(i + 1)).mul(transform);
+            var segment = LineClipper.clip(point1, point2);
+            if (segment.isEmpty()) {
+                continue;
+            }
+            Vec2D start = viewport.toWindow(segment.get().start()).dehomog().orElse(null);
+            Vec2D end = viewport.toWindow(segment.get().end()).dehomog().orElse(null);
+            if (start != null && end != null) {
+                best = Math.min(best, distanceToSegment(x, y, start, end));
+                minX = Math.min(minX, Math.min(start.getX(), end.getX()));
+                minY = Math.min(minY, Math.min(start.getY(), end.getY()));
+                maxX = Math.max(maxX, Math.max(start.getX(), end.getX()));
+                maxY = Math.max(maxY, Math.max(start.getY(), end.getY()));
+            }
+        }
+        return new ScreenHit(best, x >= minX && x <= maxX && y >= minY && y <= maxY);
+    }
+    private static double distanceToSegment(double x, double y, Vec2D start, Vec2D end) {
+        double dx = end.getX() - start.getX();
+        double dy = end.getY() - start.getY();
+        double lengthSquared = dx * dx + dy * dy;
+        double t = lengthSquared == 0.0
+            ? 0.0
+            : Math.clamp(((x - start.getX()) * dx + (y - start.getY()) * dy) / lengthSquared, 0.0, 1.0);
+        return Math.hypot(x - (start.getX() + t * dx), y - (start.getY() + t * dy));
+    }
     public void renderTransformed(Iterable<? extends Solid> solids, Camera camera, Mat4 projection, int color) {
         renderTransformed(solids, new Mat4Identity(), camera, projection, color);
     }

@@ -26,6 +26,7 @@ public final class Toolbar extends JPanel {
     private final Button shapesButton;
     private final CheckBox arrowCheckBox;
     private final CheckBox axesCheckBox;
+    private final CheckBox orthoCheckBox;
     private final JPopupMenu shapesPopup;
     private final JPanel shapeOptionsPanel = new JPanel();
     private final Map<String, CheckBox> shapeOptions = new LinkedHashMap<>();
@@ -64,6 +65,10 @@ public final class Toolbar extends JPanel {
         axesCheckBox.setFont(axesCheckBox.getFont().deriveFont(Font.BOLD, 12f));
         axesCheckBox.setToolTipText("Zobrazit souřadnicové osy");
         controls.add(axesCheckBox);
+        orthoCheckBox = new CheckBox("Ortogonální");
+        orthoCheckBox.setFont(orthoCheckBox.getFont().deriveFont(Font.BOLD, 12f));
+        orthoCheckBox.setToolTipText("Přepnout mezi perspektivní a ortogonální projekcí (P)");
+        controls.add(orthoCheckBox);
         add(controls, BorderLayout.WEST);
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
@@ -125,6 +130,9 @@ public final class Toolbar extends JPanel {
         return axesCheckBox;
     }
 
+    public CheckBox getOrthoCheckBox() {
+        return orthoCheckBox;
+    }
     public CheckBox getArrowCheckBox() {
         return arrowCheckBox;
     }

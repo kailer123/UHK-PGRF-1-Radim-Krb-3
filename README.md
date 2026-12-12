@@ -22,6 +22,21 @@ Clone or download the repository, open the project in your IDE, and run the `Mai
 
 - [Cvičení 10](ukol/cviceni_10.md)
 
+### Ovládání
+
+| Akce | Ovládání |
+| --- | --- |
+| Výběr tělesa | kliknutí myší na těleso, `Tab` přepíná mezi tělesy |
+| Zrušení výběru | `Esc` nebo kliknutí do prázdného místa |
+| Posun vybraného tělesa | šipky (vlevo/vpravo, nahoru/dolů), `PgUp` / `PgDn` (dopředu/dozadu) |
+| Rotace vybraného tělesa | `U` / `O` (osa X), `I` / `K` (osa Y), `J` / `L` (osa Z) |
+| Změna měřítka | `+` / `-` |
+| Pohyb kamery | `W` `A` `S` `D`, `Mezerník` / `Shift` (nahoru/dolů) |
+| Otáčení kamery | tažení myší, `Q` / `E` |
+| Přepnutí projekce | `P` nebo zaškrtávátko „Ortogonální“ |
+| Zoom | kolečko myši |
+| Reset scény | `R` nebo tlačítko Reset |
+
 ## Course
 
 **PGRF1 (Computer Graphics)**  

@@ -2,11 +2,14 @@ package graphics.mesh;
 
 import graphics.buffer.IndexBuffer;
 import graphics.buffer.VertexBuffer;
+import transforms.Mat4;
+import transforms.Mat4Identity;
 
 public abstract class Solid {
 
     private final IndexBuffer indexBuffer;
     private final VertexBuffer vertexBuffer;
+    private Mat4 model = new Mat4Identity();
 
     protected Solid(VertexBuffer vertexBuffer, IndexBuffer indexBuffer) {
         if (vertexBuffer == null || indexBuffer == null) {
@@ -27,6 +30,15 @@ public abstract class Solid {
         this.indexBuffer = indexBuffer;
     }
 
+    public Mat4 getModel() {
+        return model;
+    }
+    public void setModel(Mat4 model) {
+        if (model == null) {
+            throw new IllegalArgumentException("Model matrix must not be null");
+        }
+        this.model = model;
+    }
     public IndexBuffer getIndexBuffer() {
         return indexBuffer;
     }

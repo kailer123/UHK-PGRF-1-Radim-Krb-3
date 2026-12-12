@@ -6,14 +6,25 @@ import graphics.mesh.Curve;
 import graphics.mesh.Solid;
 import graphics.rasterizer.GraphicsLineRasterizer;
 import graphics.rasterizer.WireframeMeshRenderer;
+import graphics.mesh.Torus;
+import graphics.mesh.Cylinder;
+import graphics.mesh.Pyramid;
 import transforms.*;
 import view.Canvas;
 import view.gui.Toolbar;
+import view.gui.CheckBox;
 
 import java.awt.Color;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.AbstractAction;
 import javax.swing.SwingUtilities;
@@ -25,43 +36,61 @@ import static javax.swing.KeyStroke.getKeyStroke;
 
 public class Controller {
 
-    private final Arrow arrow;
-    private final Cube testCube;
+    private static final double MOVE_STEP = 0.1;
+    private static final double ROTATION_STEP = Math.toRadians(5.0);
+    private static final double SCALE_STEP = 1.1;
+    private static final double PICK_TOLERANCE = 8.0;
+    private static final int SELECTED_COLOR = Color.yellow.getRGB();
+
+    private record SceneItem(String name, Solid solid, Mat4 initialModel, int color, CheckBox visibility) {
+        void resetModel() {
+            solid.setModel(initialModel);
+        }
+    }
     private final Canvas canvas;
     private final Toolbar toolbar;
     private final CameraController cameraController;
     private final WireframeMeshRenderer meshRenderer;
-
-    private final Solid coon;
+    private final List<SceneItem> items = new ArrayList<>();
+    private SceneItem selected;
 
     public Controller(Canvas canvas, Toolbar toolbar) {
         this.canvas = canvas;
         this.toolbar = toolbar;
         this.canvas.setFocusable(true);
+        this.canvas.setFocusTraversalKeysEnabled(false);
         this.meshRenderer = new WireframeMeshRenderer(
             new GraphicsLineRasterizer(canvas.getRaster()),
             canvas.getRaster().getWidth(),
             canvas.getRaster().getHeight()
         );
-
-        this.coon = Curve.coons();
-
-        this.arrow = new Arrow();
-        this.testCube = new Cube();
-        toolbar.registerShapeOption("Krychle");
-        toolbar.getShapeOptions().get("Krychle").setSelected(true);
         this.cameraController = new CameraController(canvas, this::render, 0.1, 100.0);
 
-        Point3D[] points = {
-                new Point3D(0.0, -0.8, 0.0), // počáteční bod
-                new Point3D(0.0, -0.4, 0.7),
-                new Point3D(0.0, 0.4, 0.7),
-                new Point3D(0.0, 0.8, 0.0), // koncový bod
-        };
+        addItem("Šipka", new Arrow(), new Mat4Identity(), Color.white, toolbar.getArrowCheckBox());
+        addItem("Krychle", new Cube(),
+            new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, -1.2, 0.0)),
+            new Color(0xFF7043), registerShape("Krychle", true));
+        addItem("Pyramida", new Pyramid(), new Mat4Transl(0.0, 1.2, 0.0),
+            new Color(0x4FC3F7), registerShape("Pyramida", true));
+        addItem("Válec", new Cylinder(), new Mat4Transl(0.0, 2.4, 0.0),
+            new Color(0xF06292), registerShape("Válec", true));
+        addItem("Torus", new Torus(),
+            new Mat4RotY(Math.toRadians(75.0)).mul(new Mat4Transl(0.0, -2.4, 0.0)),
+            new Color(0x81C784), registerShape("Torus", true));
+        addItem("Coonsova křivka", Curve.coons(), new Mat4Identity(),
+            Color.lightGray, registerShape("Coonsova křivka", false));
+    }
 
-        Cubic cubic = new Cubic(Cubic.BEZIER, points);
-        Point3D point = cubic.compute(0.5);
-        System.out.println(point);
+    private CheckBox registerShape(String name, boolean visible) {
+        toolbar.registerShapeOption(name);
+        CheckBox option = toolbar.getShapeOptions().get(name);
+        option.setSelected(visible);
+        return option;
+    }
+    private void addItem(String name, Solid solid, Mat4 model, Color color, CheckBox visibility) {
+        SceneItem item = new SceneItem(name, solid, model, color.getRGB(), visibility);
+        item.resetModel();
+        items.add(item);
     }
 
     public void init() {
@@ -73,11 +102,22 @@ public class Controller {
     }
 
     private void registerToolbarActions() {
-        toolbar.getAxesCheckBox().addActionListener(_ -> render());
+        toolbar.getAxesCheckBox().addActionListener(_ -> renderAndFocusCanvas());
         toolbar.getArrowCheckBox().addActionListener(_ -> render());
-        toolbar.getResetButton().addActionListener(_ -> resetScene());
+        toolbar.getOrthoCheckBox().addActionListener(_ -> {
+            cameraController.setOrthographic(toolbar.getOrthoCheckBox().isSelected());
+            renderAndFocusCanvas();
+        });
+        toolbar.getResetButton().addActionListener(_ -> {
+            resetScene();
+            restoreCanvasFocus();
+        });
         toolbar.getShapesButton().addActionListener(_ -> showShapesMenu());
-        toolbar.getShapeOptions().get("Krychle").addActionListener(_ -> render());
+        toolbar.getShapeOptions().values().forEach(option -> option.addActionListener(_ -> render()));
+    }
+    private void renderAndFocusCanvas() {
+        render();
+        restoreCanvasFocus();
     }
 
     private void showShapesMenu() {
@@ -87,15 +127,15 @@ public class Controller {
         );
     }
 
-    private void restoreToolbarFocus() {
-        SwingUtilities.invokeLater(toolbar::requestFocusInWindow);
+    private void restoreCanvasFocus() {
+        SwingUtilities.invokeLater(canvas::requestFocusInWindow);
     }
 
     private void registerShapesPopupListener() {
         toolbar.getShapesPopup().addPopupMenuListener(new PopupMenuListener() {
             @Override
             public void popupMenuCanceled(PopupMenuEvent e) {
-                restoreToolbarFocus();
+                restoreCanvasFocus();
             }
 
             @Override
@@ -103,7 +143,7 @@ public class Controller {
 
             @Override
             public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
-                restoreToolbarFocus();
+                restoreCanvasFocus();
             }
         });
     }
@@ -123,33 +163,148 @@ public class Controller {
         canvas.addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
-                if (cameraController.handleKeyPressed(e.getKeyCode())) {
+                if (handleSceneKey(e) || cameraController.handleKeyPressed(e.getKeyCode())) {
                     render();
                 }
             }
         });
 
+        canvas.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e)) {
+                    select(pick(e.getX(), e.getY()));
+                }
+            }
+        });
         canvas.addMouseMotionListener(cameraController);
         canvas.addMouseListener(cameraController);
+        canvas.addMouseWheelListener(cameraController);
+    }
+
+    private SceneItem pick(int x, int y) {
+        Camera camera = cameraController.getCamera();
+        Mat4 projection = cameraController.getProjection();
+        SceneItem best = null;
+        double bestScore = Double.POSITIVE_INFINITY;
+        for (SceneItem item : items) {
+            if (!item.visibility().isSelected()) {
+                continue;
+            }
+            var hit = meshRenderer.hitTest(item.solid(), item.solid().getModel(), camera, projection, x, y);
+            double score;
+            if (hit.edgeDistance() <= PICK_TOLERANCE) {
+                score = hit.edgeDistance();
+            } else if (hit.insideBounds()) {
+                score = PICK_TOLERANCE + hit.edgeDistance();
+            } else {
+                continue;
+            }
+            if (score < bestScore) {
+                bestScore = score;
+                best = item;
+            }
+        }
+        return best;
+    }
+
+    private void select(SceneItem item) {
+        selected = item;
+        render();
+    }
+
+    private void selectNext() {
+        List<SceneItem> visible = items.stream().filter(item -> item.visibility().isSelected()).toList();
+        if (visible.isEmpty()) {
+            selected = null;
+            return;
+        }
+        int index = visible.indexOf(selected);
+        selected = visible.get((index + 1) % visible.size());
+    }
+
+    private boolean handleSceneKey(KeyEvent e) {
+        if (e.getKeyCode() == KeyEvent.VK_TAB) {
+            selectNext();
+            return true;
+        }
+        if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
+            selected = null;
+            return true;
+        }
+        if (selected == null) {
+            return false;
+        }
+        double azimuth = cameraController.getCamera().getAzimuth();
+        Vec3D right = new Vec3D(Math.sin(azimuth), -Math.cos(azimuth), 0.0);
+        Vec3D forward = new Vec3D(Math.cos(azimuth), Math.sin(azimuth), 0.0);
+        Vec3D up = new Vec3D(0.0, 0.0, 1.0);
+
+        char keyChar = e.getKeyChar();
+        if (keyChar == '+' || keyChar == '=' || e.getKeyCode() == KeyEvent.VK_ADD) {
+            scale(SCALE_STEP);
+            return true;
+        }
+        if (keyChar == '-' || e.getKeyCode() == KeyEvent.VK_SUBTRACT) {
+            scale(1.0 / SCALE_STEP);
+            return true;
+        }
+
+        switch (e.getKeyCode()) {
+            case KeyEvent.VK_LEFT -> translate(right.mul(-MOVE_STEP));
+            case KeyEvent.VK_RIGHT -> translate(right.mul(MOVE_STEP));
+            case KeyEvent.VK_UP -> translate(up.mul(MOVE_STEP));
+            case KeyEvent.VK_DOWN -> translate(up.mul(-MOVE_STEP));
+            case KeyEvent.VK_PAGE_UP -> translate(forward.mul(MOVE_STEP));
+            case KeyEvent.VK_PAGE_DOWN -> translate(forward.mul(-MOVE_STEP));
+            case KeyEvent.VK_U -> rotate(new Mat4RotX(-ROTATION_STEP));
+            case KeyEvent.VK_O -> rotate(new Mat4RotX(ROTATION_STEP));
+            case KeyEvent.VK_I -> rotate(new Mat4RotY(-ROTATION_STEP));
+            case KeyEvent.VK_K -> rotate(new Mat4RotY(ROTATION_STEP));
+            case KeyEvent.VK_J -> rotate(new Mat4RotZ(-ROTATION_STEP));
+            case KeyEvent.VK_L -> rotate(new Mat4RotZ(ROTATION_STEP));
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void translate(Vec3D offset) {
+        Solid solid = selected.solid();
+        solid.setModel(solid.getModel().mul(new Mat4Transl(offset)));
+    }
+
+    private void rotate(Mat4 rotation) {
+        Solid solid = selected.solid();
+        Vec3D center = solid.getModel().getTranslate();
+        solid.setModel(solid.getModel()
+            .mul(new Mat4Transl(center.opposite()))
+            .mul(rotation)
+            .mul(new Mat4Transl(center)));
+    }
+
+    private void scale(double factor) {
+        Solid solid = selected.solid();
+        solid.setModel(new Mat4Scale(factor).mul(solid.getModel()));
     }
 
     private void render() {
+        if (selected != null && !selected.visibility().isSelected()) {
+            selected = null;
+        }
+        toolbar.getOrthoCheckBox().setSelected(cameraController.isOrthographic());
         canvas.clear();
         Camera camera = cameraController.getCamera();
         Mat4 projection = cameraController.getProjection();
 
-        meshRenderer.renderTransformed(coon, camera, projection, Color.white.getRGB());
-
-        // Draw the arrow only when its checkbox is selected.
-        if (toolbar.getArrowCheckBox().isSelected()) {
-            meshRenderer.renderTransformed(arrow, camera, projection, Color.white.getRGB());
+        for (SceneItem item : items) {
+            if (item.visibility().isSelected() && item != selected) {
+                meshRenderer.renderTransformed(item.solid(), item.solid().getModel(), camera, projection, item.color());
+            }
         }
-
-        // Draw the cube only when its option in the Shapes menu is selected.
-        if (toolbar.getShapeOptions().get("Krychle").isSelected()) {
-            // Rotate the cube 45 degrees around Z, then move it 0.85 units along negative Y.
-            Mat4 cubeModel = new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, -0.85, 0.0));
-            meshRenderer.renderTransformed(testCube, cubeModel, camera, projection, Color.orange.getRGB());
+        if (selected != null) {
+            meshRenderer.renderTransformed(selected.solid(), selected.solid().getModel(), camera, projection, SELECTED_COLOR);
         }
 
         // Draw the X, Y, and Z axes only when selected; apply view and projection, but no object model transform.
@@ -158,13 +313,43 @@ public class Controller {
             meshRenderer.renderLine(new Point3D(0.0, -1.1, 0.0), new Point3D(0.0, 1.1, 0.0), camera, projection, Color.green.getRGB());
             meshRenderer.renderLine(new Point3D(0.0, 0.0, -1.1), new Point3D(0.0, 0.0, 1.1), camera, projection, Color.blue.getRGB());
         }
+        drawOverlay();
         canvas.repaint();
     }
 
+    private void drawOverlay() {
+        String[] lines = {
+            "Vybráno: " + (selected == null ? "nic (klikněte na těleso nebo Tab)" : selected.name()),
+            "Projekce: " + (cameraController.isOrthographic() ? "ortogonální" : "perspektivní") + " (P, kolečko = zoom)",
+            "Kamera: WASD, Q/E, mezerník/Shift, tažení myší",
+            "Posun: šipky, PgUp/PgDn   Rotace: U/O (X), I/K (Y), J/L (Z)",
+            "Měřítko: +/-   Zrušit výběr: Esc   Reset: R"
+        };
+        Graphics2D graphics = canvas.getRaster().createGraphics();
+        try {
+            graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            graphics.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
+            graphics.setColor(new Color(0xBDBDBD));
+            int lineHeight = graphics.getFontMetrics().getHeight();
+            int y = canvas.getRaster().getHeight() - 10 - lineHeight * (lines.length - 1);
+            for (String line : lines) {
+                graphics.drawString(line, 10, y);
+                y += lineHeight;
+            }
+        } finally {
+            graphics.dispose();
+        }
+    }
     private void resetScene() {
         toolbar.getAxesCheckBox().setSelected(false);
         toolbar.getArrowCheckBox().setSelected(true);
-        toolbar.getShapeOptions().get("Krychle").setSelected(true);
+        for (SceneItem item : items) {
+            item.resetModel();
+            if (item.visibility() != toolbar.getArrowCheckBox()) {
+                item.visibility().setSelected(!(item.solid() instanceof Curve));
+            }
+        }
+        selected = null;
         cameraController.reset();
         render();
     }
