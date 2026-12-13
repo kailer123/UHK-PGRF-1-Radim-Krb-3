@@ -50,6 +50,7 @@ public class Controller {
     private static final double PICK_TOLERANCE = 8.0;
     private static final int SELECTED_COLOR = Color.yellow.getRGB();
     private static final double ANIMATION_SPEED = Math.toRadians(90.0);
+    private static final int PANEL_PADDING = 8;
 
     private static final class SceneItem {
         private final String name;
@@ -110,6 +111,7 @@ public class Controller {
     private final Set<SceneItem> animated = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Timer animationTimer = new Timer(16, _ -> animate());
     private long lastAnimationTime;
+    private boolean helpVisible = true;
 
     public Controller(Canvas canvas, Toolbar toolbar) {
         this.canvas = canvas;
@@ -344,6 +346,14 @@ public class Controller {
             meshRenderer.setStrictClipping(!meshRenderer.isStrictClipping());
             return true;
         }
+        if (e.getKeyCode() == KeyEvent.VK_H) {
+            helpVisible = !helpVisible;
+            return true;
+        }
+        if (e.getKeyCode() == KeyEvent.VK_X) {
+            toolbar.getAxesCheckBox().setSelected(!toolbar.getAxesCheckBox().isSelected());
+            return true;
+        }
         if (selected == null) {
             return false;
         }
@@ -484,29 +494,56 @@ public class Controller {
         });
     }
     private void drawOverlay() {
-        String[] lines = {
-            "Vybráno: " + (selected == null ? "nic (klikněte na těleso nebo Tab)" : selected.name())
-                + (selected != null && animated.contains(selected) ? " (animace)" : "")
-                + "   Animovaná tělesa: " + animated.size() + " (mezerník)",
-            "Projekce: " + (cameraController.isOrthographic() ? "ortogonální" : "perspektivní") + " (P, kolečko = zoom)"
-                + "   Ořezání: " + (meshRenderer.isStrictClipping() ? "přísné" : "úseček") + " (C)",
-            "Kamera: WASD, Q/E, Shift/Ctrl (nahoru/dolů), tažení myší",
-            "Posun: šipky, PgUp/PgDn   Rotace: U/O (X), I/K (Y), J/L (Z)",
-            "Měřítko: +/-   Zrušit výběr: Esc   Reset: R"
+        Camera camera = cameraController.getCamera();
+        Vec3D position = camera.getPosition();
+        String[] status = {
+            "Vybráno: " + (selected == null ? "nic" : selected.name())
+                + (selected != null && animated.contains(selected) ? " (animace)" : ""),
+            "Projekce: " + (cameraController.isOrthographic() ? "ortogonální" : "perspektivní"),
+            "Ořezání: " + (meshRenderer.isStrictClipping() ? "přísné" : "úseček"),
+            "Animovaná tělesa: " + animated.size(),
+            "Přesnost křivek: " + toolbar.getPrecisionSlider().getValue(),
+            String.format("Kamera: [%.1f, %.1f, %.1f]  azimut %.0f°", position.getX(), position.getY(), position.getZ(),
+                Math.toDegrees(camera.getAzimuth()))
         };
+        String[] help = helpVisible
+            ? new String[] {
+                "Výběr tělesa: klik myší / Tab   Zrušit výběr: Esc",
+                "Posun: šipky, PgUp/PgDn   Rotace: U/O (X), I/K (Y), J/L (Z)   Měřítko: +/-",
+                "Animace vybraného tělesa: mezerník",
+                "Kamera: W/S, A/D, Shift/Ctrl (nahoru/dolů), Q/E, tažení myší, kolečko = zoom",
+                "Projekce: P   Ořezání: C   Osy: X   Reset: R   Nápověda: H"
+            }
+            : new String[] {"Nápověda: H"};
         Graphics2D graphics = canvas.getRaster().createGraphics();
         try {
+            graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             graphics.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-            graphics.setColor(new Color(0xBDBDBD));
-            int lineHeight = graphics.getFontMetrics().getHeight();
-            int y = canvas.getRaster().getHeight() - 10 - lineHeight * (lines.length - 1);
-            for (String line : lines) {
-                graphics.drawString(line, 10, y);
-                y += lineHeight;
-            }
+            drawPanel(graphics, status, 10, 10);
+            int helpHeight = panelHeight(graphics, help);
+            drawPanel(graphics, help, 10, canvas.getRaster().getHeight() - 10 - helpHeight);
         } finally {
             graphics.dispose();
+        }
+    }
+
+    private int panelHeight(Graphics2D graphics, String[] lines) {
+        return lines.length * graphics.getFontMetrics().getHeight() + 2 * PANEL_PADDING;
+    }
+    private void drawPanel(Graphics2D graphics, String[] lines, int x, int y) {
+        int lineHeight = graphics.getFontMetrics().getHeight();
+        int width = 0;
+        for (String line : lines) {
+            width = Math.max(width, graphics.getFontMetrics().stringWidth(line));
+        }
+        graphics.setColor(new Color(0, 0, 0, 140));
+        graphics.fillRoundRect(x, y, width + 2 * PANEL_PADDING, panelHeight(graphics, lines), 8, 8);
+        graphics.setColor(new Color(0xE0E0E0));
+        int baseline = y + PANEL_PADDING + graphics.getFontMetrics().getAscent();
+        for (String line : lines) {
+            graphics.drawString(line, x + PANEL_PADDING, baseline);
+            baseline += lineHeight;
         }
     }
     private void resetScene() {

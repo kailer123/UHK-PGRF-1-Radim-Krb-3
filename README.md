@@ -38,6 +38,8 @@ Clone or download the repository, open the project in your IDE, and run the `Mai
 | Zoom | kolečko myši |
 | Přesnost křivek | posuvník „Přesnost křivek“ v toolbaru – počet úseček kubik a parametrické křivky (2–200) |
 | Přepnutí ořezání | `C` – přísné (rychlé ořezání podle W, hrany částečně mimo zobrazovací objem se zahodí) / ořezání úseček |
+| Osy X, Y, Z | `X` nebo zaškrtávátko „Osy“ |
+| Nápověda | `H` – zobrazí/skryje panel s ovládáním (stavový panel vlevo nahoře je vidět vždy) |
 | Reset scény | `R` nebo tlačítko Reset |
 
 ## Course
