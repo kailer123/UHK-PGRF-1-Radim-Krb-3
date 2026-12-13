@@ -9,6 +9,7 @@ import graphics.rasterizer.GraphicsLineRasterizer;
 import graphics.rasterizer.WireframeMeshRenderer;
 import graphics.mesh.Torus;
 import graphics.mesh.Cylinder;
+import graphics.mesh.Fish;
 import graphics.mesh.ParametricCurve;
 import graphics.mesh.Pyramid;
 import graphics.mesh.Sphere;
@@ -139,6 +140,8 @@ public class Controller {
         addItem("Koule", new Sphere(0.4), sphereModel, new Color(0xBA68C8), registerShape("Koule", true));
         addCurve("Vivianiho křivka", segments -> ParametricCurve.viviani(0.2, segments), sphereModel,
             new Color(0xFFAB00), registerShape("Vivianiho křivka", true), null);
+        addItem("Ryba", new Fish(), new Mat4Transl(0.0, 0.0, 1.8),
+            new Color(0xFF8A80), registerShape("Ryba", true));
         addCubics(cubeModel);
     }
     private void addCubics(Mat4 cubeModel) {
