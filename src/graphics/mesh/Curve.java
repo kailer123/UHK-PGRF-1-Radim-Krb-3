@@ -5,6 +5,7 @@ import graphics.buffer.VertexBuffer;
 import transforms.Cubic;
 import transforms.Mat4;
 import transforms.Point3D;
+import transforms.Vec3D;
 
 import javax.print.DocFlavor;
 
@@ -23,6 +24,18 @@ public class Curve extends Solid {
         this(new Cubic(mat4, points));
     }
 
+    public static Point3D[] coonsThrough(Point3D start, Point3D inner1, Point3D inner2, Point3D end) {
+        Vec3D s = new Vec3D(start);
+        Vec3D a = new Vec3D(inner1);
+        Vec3D b = new Vec3D(inner2);
+        Vec3D e = new Vec3D(end);
+        return new Point3D[] {
+            new Point3D(s.mul(6.0).sub(a.mul(4.0)).sub(b)),
+            inner1,
+            inner2,
+            new Point3D(e.mul(6.0).sub(a).sub(b.mul(4.0)))
+        };
+    }
     public static Curve coons() {
         return new Curve(
             Cubic.COONS,

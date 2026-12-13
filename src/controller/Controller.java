@@ -1,6 +1,7 @@
 package controller;
 
 import graphics.mesh.Arrow;
+import graphics.mesh.ControlPolygon;
 import graphics.mesh.Cube;
 import graphics.mesh.Curve;
 import graphics.mesh.Solid;
@@ -8,6 +9,7 @@ import graphics.rasterizer.GraphicsLineRasterizer;
 import graphics.rasterizer.WireframeMeshRenderer;
 import graphics.mesh.Torus;
 import graphics.mesh.Cylinder;
+import graphics.mesh.ParametricCurve;
 import graphics.mesh.Pyramid;
 import graphics.mesh.Sphere;
 import transforms.*;
@@ -43,9 +45,10 @@ public class Controller {
     private static final double PICK_TOLERANCE = 8.0;
     private static final int SELECTED_COLOR = Color.yellow.getRGB();
 
-    private record SceneItem(String name, Solid solid, Mat4 initialModel, int color, CheckBox visibility) {
-        void resetModel() {
+    private record SceneItem(String name, Solid solid, Mat4 initialModel, int color, CheckBox visibility, boolean defaultVisible, Solid guide) {
+        void reset() {
             solid.setModel(initialModel);
+            visibility.setSelected(defaultVisible);
         }
     }
     private final Canvas canvas;
@@ -54,6 +57,7 @@ public class Controller {
     private final WireframeMeshRenderer meshRenderer;
     private final List<SceneItem> items = new ArrayList<>();
     private SceneItem selected;
+    private CheckBox guidesOption;
 
     public Controller(Canvas canvas, Toolbar toolbar) {
         this.canvas = canvas;
@@ -68,9 +72,8 @@ public class Controller {
         this.cameraController = new CameraController(canvas, this::render, 0.1, 100.0);
 
         addItem("Šipka", new Arrow(), new Mat4Identity(), Color.white, toolbar.getArrowCheckBox());
-        addItem("Krychle", new Cube(),
-            new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, -1.2, 0.0)),
-            new Color(0xFF7043), registerShape("Krychle", true));
+        Mat4 cubeModel = new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, -1.2, 0.0));
+        addItem("Krychle", new Cube(), cubeModel, new Color(0xFF7043), registerShape("Krychle", true));
         addItem("Pyramida", new Pyramid(), new Mat4Transl(0.0, 1.2, 0.0),
             new Color(0x4FC3F7), registerShape("Pyramida", true));
         addItem("Válec", new Cylinder(), new Mat4Transl(0.0, 2.4, 0.0),
@@ -78,10 +81,45 @@ public class Controller {
         addItem("Torus", new Torus(),
             new Mat4RotY(Math.toRadians(75.0)).mul(new Mat4Transl(0.0, -2.4, 0.0)),
             new Color(0x81C784), registerShape("Torus", true));
-        addItem("Koule", new Sphere(), new Mat4Transl(1.5, 0.0, 0.9),
-            new Color(0xBA68C8), registerShape("Koule", true));
-        addItem("Coonsova křivka", Curve.coons(), new Mat4Identity(),
-            Color.lightGray, registerShape("Coonsova křivka", false));
+        Mat4 sphereModel = new Mat4Transl(1.5, 0.0, 0.9);
+        addItem("Koule", new Sphere(0.4), sphereModel, new Color(0xBA68C8), registerShape("Koule", true));
+        addItem("Vivianiho křivka", ParametricCurve.viviani(0.2, 200), sphereModel,
+            new Color(0xFFAB00), registerShape("Vivianiho křivka", true));
+        addCubics(cubeModel);
+    }
+    private void addCubics(Mat4 cubeModel) {
+        Point3D start = new Point3D(-0.35, -0.35, -0.35);
+        Point3D end = new Point3D(0.35, 0.35, 0.35);
+
+        Point3D[] bezier = {
+            start,
+            new Point3D(1.3, -1.0, -0.6),
+            new Point3D(-0.6, 1.0, 1.6),
+            end
+        };
+        addItem("Bézierova kubika", new Curve(Cubic.BEZIER, bezier), cubeModel,
+            new Color(0x00E5FF), registerShape("Bézierova kubika", true), ControlPolygon.polyline(bezier));
+
+        Point3D[] ferguson = {
+            start,
+            end,
+            new Point3D(-1.0, -1.5, 2.8),
+            new Point3D(2.0, 0.5, -2.0)
+        };
+        addItem("Fergusonova kubika", new Curve(Cubic.FERGUSON, ferguson), cubeModel,
+            new Color(0x69F0AE), registerShape("Fergusonova kubika", true),
+            ControlPolygon.tangents(ferguson[0], ferguson[1], ferguson[2], ferguson[3]));
+
+        Point3D[] coons = Curve.coonsThrough(
+            start,
+            new Point3D(-0.5, 1.0, -0.6),
+            new Point3D(0.9, -0.6, 1.1),
+            end
+        );
+        addItem("Coonsova kubika", new Curve(Cubic.COONS, coons), cubeModel,
+            new Color(0xEA80FC), registerShape("Coonsova kubika", true), ControlPolygon.polyline(coons));
+
+        guidesOption = registerShape("Řídicí body všech kubik", false);
     }
 
     private CheckBox registerShape(String name, boolean visible) {
@@ -91,8 +129,12 @@ public class Controller {
         return option;
     }
     private void addItem(String name, Solid solid, Mat4 model, Color color, CheckBox visibility) {
-        SceneItem item = new SceneItem(name, solid, model, color.getRGB(), visibility);
-        item.resetModel();
+        addItem(name, solid, model, color, visibility, null);
+    }
+
+    private void addItem(String name, Solid solid, Mat4 model, Color color, CheckBox visibility, Solid guide) {
+        SceneItem item = new SceneItem(name, solid, model, color.getRGB(), visibility, visibility.isSelected(), guide);
+        item.reset();
         items.add(item);
     }
 
@@ -306,6 +348,14 @@ public class Controller {
         Mat4 projection = cameraController.getProjection();
 
         for (SceneItem item : items) {
+            boolean showGuide = item == selected || guidesOption.isSelected();
+            if (item.guide() != null && item.visibility().isSelected() && showGuide) {
+                int base = item == selected ? SELECTED_COLOR : item.color();
+                int color = new Color(base).darker().darker().getRGB();
+                meshRenderer.renderTransformed(item.guide(), item.solid().getModel(), camera, projection, color);
+            }
+        }
+        for (SceneItem item : items) {
             if (item.visibility().isSelected() && item != selected) {
                 meshRenderer.renderTransformed(item.solid(), item.solid().getModel(), camera, projection, item.color());
             }
@@ -368,13 +418,10 @@ public class Controller {
     }
     private void resetScene() {
         toolbar.getAxesCheckBox().setSelected(true);
-        toolbar.getArrowCheckBox().setSelected(true);
         for (SceneItem item : items) {
-            item.resetModel();
-            if (item.visibility() != toolbar.getArrowCheckBox()) {
-                item.visibility().setSelected(!(item.solid() instanceof Curve));
-            }
+            item.reset();
         }
+        guidesOption.setSelected(false);
         selected = null;
         meshRenderer.setStrictClipping(true);
         cameraController.reset();
