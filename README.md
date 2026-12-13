@@ -36,6 +36,7 @@ Clone or download the repository, open the project in your IDE, and run the `Mai
 | Otáčení kamery | tažení myší, `Q` / `E` |
 | Přepnutí projekce | `P` nebo zaškrtávátko „Ortogonální“ |
 | Zoom | kolečko myši |
+| Přesnost křivek | posuvník „Přesnost křivek“ v toolbaru – počet úseček kubik a parametrické křivky (2–200) |
 | Přepnutí ořezání | `C` – přísné (rychlé ořezání podle W, hrany částečně mimo zobrazovací objem se zahodí) / ořezání úseček |
 | Reset scény | `R` nebo tlačítko Reset |
 

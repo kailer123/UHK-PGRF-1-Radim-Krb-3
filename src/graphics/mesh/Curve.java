@@ -11,12 +11,15 @@ import javax.print.DocFlavor;
 
 public class Curve extends Solid {
 
-    private static final int SEGMENTS = 100;
+    public static final int SEGMENTS = 100;
 
     protected Curve(Cubic cubic) {
+        this(cubic, SEGMENTS);
+    }
+    protected Curve(Cubic cubic, int segments) {
         super(
-            new VertexBuffer(getVertices(cubic)),
-            new IndexBuffer(getIndices())
+            new VertexBuffer(getVertices(cubic, segments)),
+            new IndexBuffer(getIndices(segments))
         );
     }
 
@@ -24,6 +27,9 @@ public class Curve extends Solid {
         this(new Cubic(mat4, points));
     }
 
+    public Curve(Mat4 mat4, Point3D[] points, int segments) {
+        this(new Cubic(mat4, points), segments);
+    }
     public static Point3D[] coonsThrough(Point3D start, Point3D inner1, Point3D inner2, Point3D end) {
         Vec3D s = new Vec3D(start);
         Vec3D a = new Vec3D(inner1);
@@ -49,8 +55,11 @@ public class Curve extends Solid {
     }
 
     public static int[] getIndices() {
-        int[] indices = new int[SEGMENTS * 2];
-        for (int i = 0; i < SEGMENTS; i++) {
+        return getIndices(SEGMENTS);
+    }
+    public static int[] getIndices(int segments) {
+        int[] indices = new int[segments * 2];
+        for (int i = 0; i < segments; i++) {
             indices[i * 2] = i;
             indices[i * 2 + 1] = i + 1;
         }
@@ -58,9 +67,13 @@ public class Curve extends Solid {
     }
 
     public static Point3D[] getVertices(Cubic cubic) {
-        Point3D[] vertices = new Point3D[SEGMENTS + 1];
-        for (int i = 0; i <= SEGMENTS; i++) {
-            vertices[i] = cubic.compute((double) i / SEGMENTS);
+        return getVertices(cubic, SEGMENTS);
+    }
+
+    public static Point3D[] getVertices(Cubic cubic, int segments) {
+        Point3D[] vertices = new Point3D[segments + 1];
+        for (int i = 0; i <= segments; i++) {
+            vertices[i] = cubic.compute((double) i / segments);
         }
         return vertices;
     }
