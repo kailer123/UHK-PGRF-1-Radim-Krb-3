@@ -9,6 +9,7 @@ import graphics.rasterizer.WireframeMeshRenderer;
 import graphics.mesh.Torus;
 import graphics.mesh.Cylinder;
 import graphics.mesh.Pyramid;
+import graphics.mesh.Sphere;
 import transforms.*;
 import view.Canvas;
 import view.gui.Toolbar;
@@ -77,6 +78,8 @@ public class Controller {
         addItem("Torus", new Torus(),
             new Mat4RotY(Math.toRadians(75.0)).mul(new Mat4Transl(0.0, -2.4, 0.0)),
             new Color(0x81C784), registerShape("Torus", true));
+        addItem("Koule", new Sphere(), new Mat4Transl(1.5, 0.0, 0.9),
+            new Color(0xBA68C8), registerShape("Koule", true));
         addItem("Coonsova křivka", Curve.coons(), new Mat4Identity(),
             Color.lightGray, registerShape("Coonsova křivka", false));
     }
@@ -232,6 +235,10 @@ public class Controller {
             selected = null;
             return true;
         }
+        if (e.getKeyCode() == KeyEvent.VK_C) {
+            meshRenderer.setStrictClipping(!meshRenderer.isStrictClipping());
+            return true;
+        }
         if (selected == null) {
             return false;
         }
@@ -312,16 +319,35 @@ public class Controller {
             meshRenderer.renderLine(new Point3D(-1.1, 0.0, 0.0), new Point3D(1.1, 0.0, 0.0), camera, projection, Color.red.getRGB());
             meshRenderer.renderLine(new Point3D(0.0, -1.1, 0.0), new Point3D(0.0, 1.1, 0.0), camera, projection, Color.green.getRGB());
             meshRenderer.renderLine(new Point3D(0.0, 0.0, -1.1), new Point3D(0.0, 0.0, 1.1), camera, projection, Color.blue.getRGB());
+            drawAxisLabel("X", new Point3D(1.25, 0.0, 0.0), Color.red, camera, projection);
+            drawAxisLabel("Y", new Point3D(0.0, 1.25, 0.0), Color.green, camera, projection);
+            drawAxisLabel("Z", new Point3D(0.0, 0.0, 1.25), Color.blue, camera, projection);
         }
         drawOverlay();
         canvas.repaint();
     }
 
+    private void drawAxisLabel(String label, Point3D position, Color color, Camera camera, Mat4 projection) {
+        meshRenderer.projectToWindow(position, camera, projection).ifPresent(point -> {
+            Graphics2D graphics = canvas.getRaster().createGraphics();
+            try {
+                graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
+                graphics.setColor(color);
+                int width = graphics.getFontMetrics().stringWidth(label);
+                int ascent = graphics.getFontMetrics().getAscent();
+                graphics.drawString(label, (int) Math.round(point.getX()) - width / 2, (int) Math.round(point.getY()) + ascent / 2);
+            } finally {
+                graphics.dispose();
+            }
+        });
+    }
     private void drawOverlay() {
         String[] lines = {
             "Vybráno: " + (selected == null ? "nic (klikněte na těleso nebo Tab)" : selected.name()),
-            "Projekce: " + (cameraController.isOrthographic() ? "ortogonální" : "perspektivní") + " (P, kolečko = zoom)",
-            "Kamera: WASD, Q/E, mezerník/Shift, tažení myší",
+            "Projekce: " + (cameraController.isOrthographic() ? "ortogonální" : "perspektivní") + " (P, kolečko = zoom)"
+                + "   Ořezání: " + (meshRenderer.isStrictClipping() ? "přísné" : "úseček") + " (C)",
+            "Kamera: WASD, Q/E, Shift/Ctrl (nahoru/dolů), tažení myší",
             "Posun: šipky, PgUp/PgDn   Rotace: U/O (X), I/K (Y), J/L (Z)",
             "Měřítko: +/-   Zrušit výběr: Esc   Reset: R"
         };
@@ -341,7 +367,7 @@ public class Controller {
         }
     }
     private void resetScene() {
-        toolbar.getAxesCheckBox().setSelected(false);
+        toolbar.getAxesCheckBox().setSelected(true);
         toolbar.getArrowCheckBox().setSelected(true);
         for (SceneItem item : items) {
             item.resetModel();
@@ -350,6 +376,7 @@ public class Controller {
             }
         }
         selected = null;
+        meshRenderer.setStrictClipping(true);
         cameraController.reset();
         render();
     }

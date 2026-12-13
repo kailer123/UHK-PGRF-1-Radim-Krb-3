@@ -8,6 +8,19 @@ public final class LineClipper {
 
     public record ClippedSegment(Point3D start, Point3D end) {}
 
+    public static Optional<ClippedSegment> clipStrict(Point3D start, Point3D end) {
+        if (isInside(start) && isInside(end)) {
+            return Optional.of(new ClippedSegment(start, end));
+        }
+        return Optional.empty();
+    }
+    public static boolean isInside(Point3D point) {
+        double w = point.getW();
+        return w > 0.0
+            && -w <= point.getX() && point.getX() <= w
+            && -w <= point.getY() && point.getY() <= w
+            && 0.0 <= point.getZ() && point.getZ() <= w;
+    }
     public static Optional<ClippedSegment> clip(Point3D start, Point3D end) {
         // Start with the full segment; t measures positions from its start (0) to its end (1).
         double tExit = 1.0;

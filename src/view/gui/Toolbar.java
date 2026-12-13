@@ -64,6 +64,7 @@ public final class Toolbar extends JPanel {
         axesCheckBox = new CheckBox("Osy");
         axesCheckBox.setFont(axesCheckBox.getFont().deriveFont(Font.BOLD, 12f));
         axesCheckBox.setToolTipText("Zobrazit souřadnicové osy");
+        axesCheckBox.setSelected(true);
         controls.add(axesCheckBox);
         orthoCheckBox = new CheckBox("Ortogonální");
         orthoCheckBox.setFont(orthoCheckBox.getFont().deriveFont(Font.BOLD, 12f));

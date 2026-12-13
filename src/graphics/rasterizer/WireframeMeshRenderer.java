@@ -13,11 +13,13 @@ import transforms.Vec2D;
 
 import java.awt.Color;
 import java.util.List;
+import java.util.Optional;
 
 public final class WireframeMeshRenderer implements MeshRenderer {
 
     private final LineRasterizer lineRasterizer;
     private final Viewport viewport;
+    private boolean strictClipping = true;
 
     public WireframeMeshRenderer(LineRasterizer lineRasterizer, int width, int height) {
         this.lineRasterizer = lineRasterizer;
@@ -59,19 +61,36 @@ public final class WireframeMeshRenderer implements MeshRenderer {
 
     private void rasterizeClippedSegment(Point3D clipPoint1, Point3D clipPoint2, int color) {
         // Clip in homogeneous clip space before mapping the endpoints to screen pixels.
-        LineClipper.clip(clipPoint1, clipPoint2).ifPresent(segment -> {
+        clip(clipPoint1, clipPoint2).ifPresent(segment -> {
             Point2D point1 = viewport.toWindow(segment.start());
             Point2D point2 = viewport.toWindow(segment.end());
             lineRasterizer.rasterize(point1, point2, color);
         });
     }
 
+    private Optional<LineClipper.ClippedSegment> clip(Point3D start, Point3D end) {
+        return strictClipping ? LineClipper.clipStrict(start, end) : LineClipper.clip(start, end);
+    }
+    public boolean isStrictClipping() {
+        return strictClipping;
+    }
+
+    public void setStrictClipping(boolean strictClipping) {
+        this.strictClipping = strictClipping;
+    }
     public void renderLine(Point3D point1, Point3D point2, Camera camera, Mat4 projection, int color) {
         // Lines such as the scene axes use view and projection transforms, with no object model transform.
         Mat4 viewProjection = camera.getViewMatrix().mul(projection);
         rasterizeClippedSegment(point1.mul(viewProjection), point2.mul(viewProjection), color);
     }
 
+    public Optional<Vec2D> projectToWindow(Point3D point, Camera camera, Mat4 projection) {
+        Point3D clipPoint = point.mul(camera.getViewMatrix().mul(projection));
+        if (!LineClipper.isInside(clipPoint)) {
+            return Optional.empty();
+        }
+        return viewport.toWindow(clipPoint).dehomog();
+    }
     public record ScreenHit(double edgeDistance, boolean insideBounds) {}
     public ScreenHit hitTest(Solid solid, Mat4 model, Camera camera, Mat4 projection, double x, double y) {
         Mat4 transform = model.mul(camera.getViewMatrix()).mul(projection);
@@ -85,7 +104,7 @@ public final class WireframeMeshRenderer implements MeshRenderer {
         for (int i = 0; i < indices.size(); i += 2) {
             Point3D point1 = vertices.get(indices.get(i)).mul(transform);
             Point3D point2 = vertices.get(indices.get(i + 1)).mul(transform);
-            var segment = LineClipper.clip(point1, point2);
+            var segment = clip(point1, point2);
             if (segment.isEmpty()) {
                 continue;
             }
