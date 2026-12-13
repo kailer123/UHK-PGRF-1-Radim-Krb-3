@@ -27,10 +27,14 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 
 import javax.swing.AbstractAction;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 
@@ -44,6 +48,7 @@ public class Controller {
     private static final double SCALE_STEP = 1.1;
     private static final double PICK_TOLERANCE = 8.0;
     private static final int SELECTED_COLOR = Color.yellow.getRGB();
+    private static final double ANIMATION_SPEED = Math.toRadians(90.0);
 
     private record SceneItem(String name, Solid solid, Mat4 initialModel, int color, CheckBox visibility, boolean defaultVisible, Solid guide) {
         void reset() {
@@ -58,6 +63,9 @@ public class Controller {
     private final List<SceneItem> items = new ArrayList<>();
     private SceneItem selected;
     private CheckBox guidesOption;
+    private final Set<SceneItem> animated = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Timer animationTimer = new Timer(16, _ -> animate());
+    private long lastAnimationTime;
 
     public Controller(Canvas canvas, Toolbar toolbar) {
         this.canvas = canvas;
@@ -284,6 +292,10 @@ public class Controller {
         if (selected == null) {
             return false;
         }
+        if (e.getKeyCode() == KeyEvent.VK_SPACE) {
+            toggleAnimation(selected);
+            return true;
+        }
         double azimuth = cameraController.getCamera().getAzimuth();
         Vec3D right = new Vec3D(Math.sin(azimuth), -Math.cos(azimuth), 0.0);
         Vec3D forward = new Vec3D(Math.cos(azimuth), Math.sin(azimuth), 0.0);
@@ -325,7 +337,9 @@ public class Controller {
     }
 
     private void rotate(Mat4 rotation) {
-        Solid solid = selected.solid();
+        rotateAroundCenter(selected.solid(), rotation);
+    }
+    private void rotateAroundCenter(Solid solid, Mat4 rotation) {
         Vec3D center = solid.getModel().getTranslate();
         solid.setModel(solid.getModel()
             .mul(new Mat4Transl(center.opposite()))
@@ -338,6 +352,28 @@ public class Controller {
         solid.setModel(new Mat4Scale(factor).mul(solid.getModel()));
     }
 
+    private void toggleAnimation(SceneItem item) {
+        if (!animated.remove(item)) {
+            animated.add(item);
+        }
+        if (animated.isEmpty()) {
+            animationTimer.stop();
+        } else if (!animationTimer.isRunning()) {
+            lastAnimationTime = System.nanoTime();
+            animationTimer.start();
+        }
+    }
+    private void animate() {
+        long now = System.nanoTime();
+        double seconds = (now - lastAnimationTime) / 1e9;
+        lastAnimationTime = now;
+        for (SceneItem item : animated) {
+            if (item.visibility().isSelected()) {
+                rotateAroundCenter(item.solid(), new Mat4RotZ(ANIMATION_SPEED * seconds));
+            }
+        }
+        render();
+    }
     private void render() {
         if (selected != null && !selected.visibility().isSelected()) {
             selected = null;
@@ -394,7 +430,9 @@ public class Controller {
     }
     private void drawOverlay() {
         String[] lines = {
-            "Vybráno: " + (selected == null ? "nic (klikněte na těleso nebo Tab)" : selected.name()),
+            "Vybráno: " + (selected == null ? "nic (klikněte na těleso nebo Tab)" : selected.name())
+                + (selected != null && animated.contains(selected) ? " (animace)" : "")
+                + "   Animovaná tělesa: " + animated.size() + " (mezerník)",
             "Projekce: " + (cameraController.isOrthographic() ? "ortogonální" : "perspektivní") + " (P, kolečko = zoom)"
                 + "   Ořezání: " + (meshRenderer.isStrictClipping() ? "přísné" : "úseček") + " (C)",
             "Kamera: WASD, Q/E, Shift/Ctrl (nahoru/dolů), tažení myší",
@@ -423,6 +461,8 @@ public class Controller {
         }
         guidesOption.setSelected(false);
         selected = null;
+        animated.clear();
+        animationTimer.stop();
         meshRenderer.setStrictClipping(true);
         cameraController.reset();
         render();

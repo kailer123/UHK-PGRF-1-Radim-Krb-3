@@ -31,6 +31,7 @@ Clone or download the repository, open the project in your IDE, and run the `Mai
 | Posun vybraného tělesa | šipky (vlevo/vpravo, nahoru/dolů), `PgUp` / `PgDn` (dopředu/dozadu) |
 | Rotace vybraného tělesa | `U` / `O` (osa X), `I` / `K` (osa Y), `J` / `L` (osa Z) |
 | Změna měřítka | `+` / `-` |
+| Animace vybraného tělesa | `Mezerník` – zapne/vypne otáčení tělesa kolem jeho středu v čase |
 | Pohyb kamery | `W` `S` (dopředu/dozadu), `A` `D` (vlevo/vpravo), `Shift` / `Ctrl` (nahoru/dolů) |
 | Otáčení kamery | tažení myší, `Q` / `E` |
 | Přepnutí projekce | `P` nebo zaškrtávátko „Ortogonální“ |
