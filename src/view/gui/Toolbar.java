@@ -14,6 +14,7 @@ import javax.swing.BoxLayout;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JSlider;
 
 import view.gui.icons.ShapesIcon;
 
@@ -27,6 +28,12 @@ public final class Toolbar extends JPanel {
     private final CheckBox arrowCheckBox;
     private final CheckBox axesCheckBox;
     private final CheckBox orthoCheckBox;
+    private final JLabel precisionLabel;
+    private final JSlider precisionSlider;
+
+    public static final int MIN_PRECISION = 2;
+    public static final int MAX_PRECISION = 200;
+    public static final int DEFAULT_PRECISION = 100;
     private final JPopupMenu shapesPopup;
     private final JPanel shapeOptionsPanel = new JPanel();
     private final Map<String, CheckBox> shapeOptions = new LinkedHashMap<>();
@@ -70,6 +77,22 @@ public final class Toolbar extends JPanel {
         orthoCheckBox.setFont(orthoCheckBox.getFont().deriveFont(Font.BOLD, 12f));
         orthoCheckBox.setToolTipText("Přepnout mezi perspektivní a ortogonální projekcí (P)");
         controls.add(orthoCheckBox);
+
+        precisionLabel = new JLabel();
+        precisionLabel.setForeground(Color.WHITE);
+        precisionLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
+        precisionLabel.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
+        precisionLabel.setText("Přesnost křivek: " + MAX_PRECISION);
+        precisionLabel.setPreferredSize(precisionLabel.getPreferredSize());
+        precisionSlider = new JSlider(MIN_PRECISION, MAX_PRECISION, DEFAULT_PRECISION);
+        precisionSlider.setOpaque(false);
+        precisionSlider.setFocusable(false);
+        precisionSlider.setPreferredSize(new Dimension(140, 26));
+        precisionSlider.setToolTipText("Počet úseček, ze kterých se skládají křivky");
+        precisionSlider.addChangeListener(_ -> updatePrecisionLabel());
+        updatePrecisionLabel();
+        controls.add(precisionLabel);
+        controls.add(precisionSlider);
         add(controls, BorderLayout.WEST);
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
@@ -131,6 +154,12 @@ public final class Toolbar extends JPanel {
         return axesCheckBox;
     }
 
+    private void updatePrecisionLabel() {
+        precisionLabel.setText("Přesnost křivek: " + precisionSlider.getValue());
+    }
+    public JSlider getPrecisionSlider() {
+        return precisionSlider;
+    }
     public CheckBox getOrthoCheckBox() {
         return orthoCheckBox;
     }

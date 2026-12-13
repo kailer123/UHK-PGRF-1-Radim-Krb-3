@@ -27,10 +27,15 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
+import java.util.function.IntFunction;
 
 import javax.swing.AbstractAction;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 
@@ -44,11 +49,55 @@ public class Controller {
     private static final double SCALE_STEP = 1.1;
     private static final double PICK_TOLERANCE = 8.0;
     private static final int SELECTED_COLOR = Color.yellow.getRGB();
+    private static final double ANIMATION_SPEED = Math.toRadians(90.0);
 
-    private record SceneItem(String name, Solid solid, Mat4 initialModel, int color, CheckBox visibility, boolean defaultVisible, Solid guide) {
+    private static final class SceneItem {
+        private final String name;
+        private final Mat4 initialModel;
+        private final int color;
+        private final CheckBox visibility;
+        private final boolean defaultVisible;
+        private final Solid guide;
+        private final IntFunction<Solid> curveFactory;
+        private Solid solid;
+
+        SceneItem(String name, Solid solid, Mat4 initialModel, int color, CheckBox visibility, Solid guide, IntFunction<Solid> curveFactory) {
+            this.name = name;
+            this.solid = solid;
+            this.initialModel = initialModel;
+            this.color = color;
+            this.visibility = visibility;
+            this.defaultVisible = visibility.isSelected();
+            this.guide = guide;
+            this.curveFactory = curveFactory;
+        }
+        String name() {
+            return name;
+        }
+        Solid solid() {
+            return solid;
+        }
+        int color() {
+            return color;
+        }
+        CheckBox visibility() {
+            return visibility;
+        }
+        Solid guide() {
+            return guide;
+        }
+
         void reset() {
             solid.setModel(initialModel);
             visibility.setSelected(defaultVisible);
+        }
+        void setSegments(int segments) {
+            if (curveFactory == null) {
+                return;
+            }
+            Mat4 model = solid.getModel();
+            solid = curveFactory.apply(segments);
+            solid.setModel(model);
         }
     }
     private final Canvas canvas;
@@ -58,6 +107,9 @@ public class Controller {
     private final List<SceneItem> items = new ArrayList<>();
     private SceneItem selected;
     private CheckBox guidesOption;
+    private final Set<SceneItem> animated = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Timer animationTimer = new Timer(16, _ -> animate());
+    private long lastAnimationTime;
 
     public Controller(Canvas canvas, Toolbar toolbar) {
         this.canvas = canvas;
@@ -83,8 +135,8 @@ public class Controller {
             new Color(0x81C784), registerShape("Torus", true));
         Mat4 sphereModel = new Mat4Transl(1.5, 0.0, 0.9);
         addItem("Koule", new Sphere(0.4), sphereModel, new Color(0xBA68C8), registerShape("Koule", true));
-        addItem("Vivianiho křivka", ParametricCurve.viviani(0.2, 200), sphereModel,
-            new Color(0xFFAB00), registerShape("Vivianiho křivka", true));
+        addCurve("Vivianiho křivka", segments -> ParametricCurve.viviani(0.2, segments), sphereModel,
+            new Color(0xFFAB00), registerShape("Vivianiho křivka", true), null);
         addCubics(cubeModel);
     }
     private void addCubics(Mat4 cubeModel) {
@@ -97,7 +149,7 @@ public class Controller {
             new Point3D(-0.6, 1.0, 1.6),
             end
         };
-        addItem("Bézierova kubika", new Curve(Cubic.BEZIER, bezier), cubeModel,
+        addCurve("Bézierova kubika", segments -> new Curve(Cubic.BEZIER, bezier, segments), cubeModel,
             new Color(0x00E5FF), registerShape("Bézierova kubika", true), ControlPolygon.polyline(bezier));
 
         Point3D[] ferguson = {
@@ -106,7 +158,7 @@ public class Controller {
             new Point3D(-1.0, -1.5, 2.8),
             new Point3D(2.0, 0.5, -2.0)
         };
-        addItem("Fergusonova kubika", new Curve(Cubic.FERGUSON, ferguson), cubeModel,
+        addCurve("Fergusonova kubika", segments -> new Curve(Cubic.FERGUSON, ferguson, segments), cubeModel,
             new Color(0x69F0AE), registerShape("Fergusonova kubika", true),
             ControlPolygon.tangents(ferguson[0], ferguson[1], ferguson[2], ferguson[3]));
 
@@ -116,7 +168,7 @@ public class Controller {
             new Point3D(0.9, -0.6, 1.1),
             end
         );
-        addItem("Coonsova kubika", new Curve(Cubic.COONS, coons), cubeModel,
+        addCurve("Coonsova kubika", segments -> new Curve(Cubic.COONS, coons, segments), cubeModel,
             new Color(0xEA80FC), registerShape("Coonsova kubika", true), ControlPolygon.polyline(coons));
 
         guidesOption = registerShape("Řídicí body všech kubik", false);
@@ -129,15 +181,25 @@ public class Controller {
         return option;
     }
     private void addItem(String name, Solid solid, Mat4 model, Color color, CheckBox visibility) {
-        addItem(name, solid, model, color, visibility, null);
+        addItem(new SceneItem(name, solid, model, color.getRGB(), visibility, null, null));
+    }
+    private void addCurve(String name, IntFunction<Solid> factory, Mat4 model, Color color, CheckBox visibility, Solid guide) {
+        Solid curve = factory.apply(toolbar.getPrecisionSlider().getValue());
+        addItem(new SceneItem(name, curve, model, color.getRGB(), visibility, guide, factory));
     }
 
-    private void addItem(String name, Solid solid, Mat4 model, Color color, CheckBox visibility, Solid guide) {
-        SceneItem item = new SceneItem(name, solid, model, color.getRGB(), visibility, visibility.isSelected(), guide);
+    private void addItem(SceneItem item) {
         item.reset();
         items.add(item);
     }
 
+    private void updateCurvePrecision() {
+        int segments = toolbar.getPrecisionSlider().getValue();
+        for (SceneItem item : items) {
+            item.setSegments(segments);
+        }
+        render();
+    }
     public void init() {
         registerToolbarActions();
         registerShapesPopupListener();
@@ -158,6 +220,7 @@ public class Controller {
             restoreCanvasFocus();
         });
         toolbar.getShapesButton().addActionListener(_ -> showShapesMenu());
+        toolbar.getPrecisionSlider().addChangeListener(_ -> updateCurvePrecision());
         toolbar.getShapeOptions().values().forEach(option -> option.addActionListener(_ -> render()));
     }
     private void renderAndFocusCanvas() {
@@ -284,6 +347,10 @@ public class Controller {
         if (selected == null) {
             return false;
         }
+        if (e.getKeyCode() == KeyEvent.VK_SPACE) {
+            toggleAnimation(selected);
+            return true;
+        }
         double azimuth = cameraController.getCamera().getAzimuth();
         Vec3D right = new Vec3D(Math.sin(azimuth), -Math.cos(azimuth), 0.0);
         Vec3D forward = new Vec3D(Math.cos(azimuth), Math.sin(azimuth), 0.0);
@@ -325,7 +392,9 @@ public class Controller {
     }
 
     private void rotate(Mat4 rotation) {
-        Solid solid = selected.solid();
+        rotateAroundCenter(selected.solid(), rotation);
+    }
+    private void rotateAroundCenter(Solid solid, Mat4 rotation) {
         Vec3D center = solid.getModel().getTranslate();
         solid.setModel(solid.getModel()
             .mul(new Mat4Transl(center.opposite()))
@@ -338,6 +407,28 @@ public class Controller {
         solid.setModel(new Mat4Scale(factor).mul(solid.getModel()));
     }
 
+    private void toggleAnimation(SceneItem item) {
+        if (!animated.remove(item)) {
+            animated.add(item);
+        }
+        if (animated.isEmpty()) {
+            animationTimer.stop();
+        } else if (!animationTimer.isRunning()) {
+            lastAnimationTime = System.nanoTime();
+            animationTimer.start();
+        }
+    }
+    private void animate() {
+        long now = System.nanoTime();
+        double seconds = (now - lastAnimationTime) / 1e9;
+        lastAnimationTime = now;
+        for (SceneItem item : animated) {
+            if (item.visibility().isSelected()) {
+                rotateAroundCenter(item.solid(), new Mat4RotZ(ANIMATION_SPEED * seconds));
+            }
+        }
+        render();
+    }
     private void render() {
         if (selected != null && !selected.visibility().isSelected()) {
             selected = null;
@@ -394,7 +485,9 @@ public class Controller {
     }
     private void drawOverlay() {
         String[] lines = {
-            "Vybráno: " + (selected == null ? "nic (klikněte na těleso nebo Tab)" : selected.name()),
+            "Vybráno: " + (selected == null ? "nic (klikněte na těleso nebo Tab)" : selected.name())
+                + (selected != null && animated.contains(selected) ? " (animace)" : "")
+                + "   Animovaná tělesa: " + animated.size() + " (mezerník)",
             "Projekce: " + (cameraController.isOrthographic() ? "ortogonální" : "perspektivní") + " (P, kolečko = zoom)"
                 + "   Ořezání: " + (meshRenderer.isStrictClipping() ? "přísné" : "úseček") + " (C)",
             "Kamera: WASD, Q/E, Shift/Ctrl (nahoru/dolů), tažení myší",
@@ -422,7 +515,10 @@ public class Controller {
             item.reset();
         }
         guidesOption.setSelected(false);
+        toolbar.getPrecisionSlider().setValue(Toolbar.DEFAULT_PRECISION);
         selected = null;
+        animated.clear();
+        animationTimer.stop();
         meshRenderer.setStrictClipping(true);
         cameraController.reset();
         render();
