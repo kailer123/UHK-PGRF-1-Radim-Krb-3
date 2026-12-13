@@ -321,7 +321,7 @@ public class Controller {
         String[] lines = {
             "Vybráno: " + (selected == null ? "nic (klikněte na těleso nebo Tab)" : selected.name()),
             "Projekce: " + (cameraController.isOrthographic() ? "ortogonální" : "perspektivní") + " (P, kolečko = zoom)",
-            "Kamera: WASD, Q/E, mezerník/Shift, tažení myší",
+            "Kamera: WASD, Q/E, Shift/Ctrl (nahoru/dolů), tažení myší",
             "Posun: šipky, PgUp/PgDn   Rotace: U/O (X), I/K (Y), J/L (Z)",
             "Měřítko: +/-   Zrušit výběr: Esc   Reset: R"
         };

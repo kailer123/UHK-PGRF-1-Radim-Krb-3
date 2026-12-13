@@ -48,9 +48,8 @@ public final class CameraController extends MouseAdapter {
             case KeyEvent.VK_D -> camera = camera.right(0.1);
             case KeyEvent.VK_Q -> camera = camera.addAzimuth(-0.05);
             case KeyEvent.VK_E -> camera = camera.addAzimuth(0.05);
-            case KeyEvent.VK_SHIFT -> camera = camera.down(0.1);
-            case KeyEvent.VK_CONTROL -> camera = camera.forward(0.1);
-            case KeyEvent.VK_SPACE -> camera = camera.up(0.1);
+            case KeyEvent.VK_SHIFT -> camera = camera.up(0.1);
+            case KeyEvent.VK_CONTROL -> camera = camera.down(0.1);
             case KeyEvent.VK_P -> toggleProjection();
             default -> {
                 return false;
