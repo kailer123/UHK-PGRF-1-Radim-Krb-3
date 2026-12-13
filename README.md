@@ -46,32 +46,6 @@ Každý objekt je potomek `Solid`: vrcholy (`Point3D`) jsou ve `VertexBuffer`, h
 | Nápověda | `H` – zobrazí/skryje panel s ovládáním (stavový panel vlevo nahoře je vidět vždy) |
 | Reset scény | `R` nebo tlačítko Reset |
 
-## Tabulka požadavků
-
-| Požadavek | Splněno | Ovládání | Komentář |
-| --- | --- | --- | --- |
-| Zobrazení min. tří 3D těles, alespoň jedno z každé skupiny | 100 % | menu Tvary | pyramida, válec, torus, koule, kubiky, Vivianiho křivka (viz Scéna) |
-| Transformace těles – translace | 100 % | šipky, `PgUp` / `PgDn` | posun v osách scény, vlevo/vpravo a dopředu/dozadu podle natočení kamery |
-| Transformace těles – rotace (správně kolem jednotlivých os) | 100 % | `U` `O` / `I` `K` / `J` `L` | rotace kolem os X, Y, Z procházejících středem tělesa: `T(−c) · R · T(c)` |
-| Transformace těles – změna měřítka | 100 % | `+` / `-` | uniformní měřítko kolem středu tělesa |
-| Transformace těles jednotlivě – výběr aktivního tělesa | 100 % | klik myší, `Tab`, `Esc` | vybrané těleso je žluté, transformace se aplikují jen na něj |
-| Kamera – rozhlížení myší | 100 % | tažení myší | změna azimutu a zenitu kamery |
-| Kamera – pohyb vpřed, vzad, vlevo, vpravo | 100 % | `W` `S` `A` `D`, `Q` `E`, `Shift` / `Ctrl` | třída `Camera` (pohledová matice `Mat4ViewRH`) |
-| Projekce – pravoúhlá | 100 % | `P`, zaškrtávátko Ortogonální | `Mat4OrthoRH`, kolečko mění velikost zobrazovacího objemu |
-| Projekce – perspektivní | 100 % | `P` | `Mat4PerspRH`, kolečko mění zorný úhel |
-| Rychlé ořezání W | 100 % | `C` | hrana se vykreslí jen pokud oba body splňují `w > 0`, `−w ≤ x, y ≤ w`, `0 ≤ z ≤ w` (před dehomogenizací); `C` přepne na ořezání úseček |
-| Osy x, y, z – RGB | 100 % | `X`, zaškrtávátko Osy | X červená, Y zelená, Z modrá, popisky na koncích os |
-| Osy bez modelovací transformace | 100 % | – | osy se transformují jen pohledovou a projekční maticí |
-| Parametrická křivka | 100 % | – | Vivianiho křivka `x = a(1 + cos t)`, `y = a sin t`, `z = 2a sin(t/2)` na povrchu koule |
-| Kubika – Ferguson | 100 % | – | matice `Cubic.FERGUSON`, body: začátek, konec, dvě tečny |
-| Kubika – Coons | 100 % | – | matice `Cubic.COONS`, krajní řídicí body dopočítány tak, aby křivka začínala a končila ve vrcholech krychle |
-| Kubika – Bézier | 100 % | – | matice `Cubic.BEZIER` |
-| Možnost transformace kubik (modelovací matice) | 100 % | stejné jako u těles | kubiky jdou vybrat a transformovat, řídicí polygon se transformuje s nimi |
-| GIT | 100 % | – | https://github.com/kailer123/UHK-PGRF-1-Radim-Krb-3 |
-| Bonus – animace vybraného tělesa v čase | 100 % | `Mezerník` | `javax.swing.Timer`, rychlost 90°/s podle skutečně uplynulého času, přes modelovací matici |
-| Bonus – řízení přesnosti vykreslení křivky | 100 % | posuvník Přesnost křivek | 2–200 úseček, křivky se přegenerují a zachovají si svou modelovací matici |
-| Bonus – plocha zadaná 16 pevnými body | 0 % | – | neimplementováno |
-
 ## Struktura projektu
 * `Main` – vstupní bod aplikace
 * `controller.Controller` – scéna, výběr a transformace těles, animace, vykreslování stavového panelu
