@@ -9,6 +9,7 @@ import graphics.rasterizer.GraphicsLineRasterizer;
 import graphics.rasterizer.WireframeMeshRenderer;
 import graphics.mesh.Torus;
 import graphics.mesh.Cylinder;
+import graphics.mesh.ParametricCurve;
 import graphics.mesh.Pyramid;
 import graphics.mesh.Sphere;
 import transforms.*;
@@ -80,8 +81,10 @@ public class Controller {
         addItem("Torus", new Torus(),
             new Mat4RotY(Math.toRadians(75.0)).mul(new Mat4Transl(0.0, -2.4, 0.0)),
             new Color(0x81C784), registerShape("Torus", true));
-        addItem("Koule", new Sphere(), new Mat4Transl(1.5, 0.0, 0.9),
-            new Color(0xBA68C8), registerShape("Koule", true));
+        Mat4 sphereModel = new Mat4Transl(1.5, 0.0, 0.9);
+        addItem("Koule", new Sphere(0.4), sphereModel, new Color(0xBA68C8), registerShape("Koule", true));
+        addItem("Vivianiho křivka", ParametricCurve.viviani(0.2, 200), sphereModel,
+            new Color(0xFFAB00), registerShape("Vivianiho křivka", true));
         addCubics(cubeModel);
     }
     private void addCubics(Mat4 cubeModel) {
