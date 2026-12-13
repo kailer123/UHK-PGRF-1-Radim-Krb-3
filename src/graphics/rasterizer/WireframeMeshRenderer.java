@@ -84,6 +84,13 @@ public final class WireframeMeshRenderer implements MeshRenderer {
         rasterizeClippedSegment(point1.mul(viewProjection), point2.mul(viewProjection), color);
     }
 
+    public Optional<Vec2D> projectToWindow(Point3D point, Camera camera, Mat4 projection) {
+        Point3D clipPoint = point.mul(camera.getViewMatrix().mul(projection));
+        if (!LineClipper.isInside(clipPoint)) {
+            return Optional.empty();
+        }
+        return viewport.toWindow(clipPoint).dehomog();
+    }
     public record ScreenHit(double edgeDistance, boolean insideBounds) {}
     public ScreenHit hitTest(Solid solid, Mat4 model, Camera camera, Mat4 projection, double x, double y) {
         Mat4 transform = model.mul(camera.getViewMatrix()).mul(projection);

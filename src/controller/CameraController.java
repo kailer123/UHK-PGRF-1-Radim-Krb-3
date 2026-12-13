@@ -59,7 +59,7 @@ public final class CameraController extends MouseAdapter {
     }
 
     public void reset() {
-        camera = new Camera(new Vec3D(-4.5, 0.0, 1.2), 0.0, -0.22, 1.0, true);
+        camera = new Camera(new Vec3D(-4.6, -1.7, 1.7), 0.35, -0.3, 1.0, true);
         orthographic = false;
         fieldOfView = Math.toRadians(60.0);
         orthoHeight = 5.5;

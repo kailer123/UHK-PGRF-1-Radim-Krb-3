@@ -319,11 +319,29 @@ public class Controller {
             meshRenderer.renderLine(new Point3D(-1.1, 0.0, 0.0), new Point3D(1.1, 0.0, 0.0), camera, projection, Color.red.getRGB());
             meshRenderer.renderLine(new Point3D(0.0, -1.1, 0.0), new Point3D(0.0, 1.1, 0.0), camera, projection, Color.green.getRGB());
             meshRenderer.renderLine(new Point3D(0.0, 0.0, -1.1), new Point3D(0.0, 0.0, 1.1), camera, projection, Color.blue.getRGB());
+            drawAxisLabel("X", new Point3D(1.25, 0.0, 0.0), Color.red, camera, projection);
+            drawAxisLabel("Y", new Point3D(0.0, 1.25, 0.0), Color.green, camera, projection);
+            drawAxisLabel("Z", new Point3D(0.0, 0.0, 1.25), Color.blue, camera, projection);
         }
         drawOverlay();
         canvas.repaint();
     }
 
+    private void drawAxisLabel(String label, Point3D position, Color color, Camera camera, Mat4 projection) {
+        meshRenderer.projectToWindow(position, camera, projection).ifPresent(point -> {
+            Graphics2D graphics = canvas.getRaster().createGraphics();
+            try {
+                graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
+                graphics.setColor(color);
+                int width = graphics.getFontMetrics().stringWidth(label);
+                int ascent = graphics.getFontMetrics().getAscent();
+                graphics.drawString(label, (int) Math.round(point.getX()) - width / 2, (int) Math.round(point.getY()) + ascent / 2);
+            } finally {
+                graphics.dispose();
+            }
+        });
+    }
     private void drawOverlay() {
         String[] lines = {
             "Vybráno: " + (selected == null ? "nic (klikněte na těleso nebo Tab)" : selected.name()),
@@ -349,7 +367,7 @@ public class Controller {
         }
     }
     private void resetScene() {
-        toolbar.getAxesCheckBox().setSelected(false);
+        toolbar.getAxesCheckBox().setSelected(true);
         toolbar.getArrowCheckBox().setSelected(true);
         for (SceneItem item : items) {
             item.resetModel();
