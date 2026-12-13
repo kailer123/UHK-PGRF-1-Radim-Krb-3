@@ -35,6 +35,7 @@ Clone or download the repository, open the project in your IDE, and run the `Mai
 | Otáčení kamery | tažení myší, `Q` / `E` |
 | Přepnutí projekce | `P` nebo zaškrtávátko „Ortogonální“ |
 | Zoom | kolečko myši |
+| Přepnutí ořezání | `C` – přísné (rychlé ořezání podle W, hrany částečně mimo zobrazovací objem se zahodí) / ořezání úseček |
 | Reset scény | `R` nebo tlačítko Reset |
 
 ## Course

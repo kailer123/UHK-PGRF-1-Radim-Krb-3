@@ -235,6 +235,10 @@ public class Controller {
             selected = null;
             return true;
         }
+        if (e.getKeyCode() == KeyEvent.VK_C) {
+            meshRenderer.setStrictClipping(!meshRenderer.isStrictClipping());
+            return true;
+        }
         if (selected == null) {
             return false;
         }
@@ -323,7 +327,8 @@ public class Controller {
     private void drawOverlay() {
         String[] lines = {
             "Vybráno: " + (selected == null ? "nic (klikněte na těleso nebo Tab)" : selected.name()),
-            "Projekce: " + (cameraController.isOrthographic() ? "ortogonální" : "perspektivní") + " (P, kolečko = zoom)",
+            "Projekce: " + (cameraController.isOrthographic() ? "ortogonální" : "perspektivní") + " (P, kolečko = zoom)"
+                + "   Ořezání: " + (meshRenderer.isStrictClipping() ? "přísné" : "úseček") + " (C)",
             "Kamera: WASD, Q/E, Shift/Ctrl (nahoru/dolů), tažení myší",
             "Posun: šipky, PgUp/PgDn   Rotace: U/O (X), I/K (Y), J/L (Z)",
             "Měřítko: +/-   Zrušit výběr: Esc   Reset: R"
@@ -353,6 +358,7 @@ public class Controller {
             }
         }
         selected = null;
+        meshRenderer.setStrictClipping(true);
         cameraController.reset();
         render();
     }
