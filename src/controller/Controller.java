@@ -9,6 +9,7 @@ import graphics.rasterizer.WireframeMeshRenderer;
 import graphics.mesh.Torus;
 import graphics.mesh.Cylinder;
 import graphics.mesh.Pyramid;
+import graphics.mesh.Sphere;
 import transforms.*;
 import view.Canvas;
 import view.gui.Toolbar;
@@ -77,6 +78,8 @@ public class Controller {
         addItem("Torus", new Torus(),
             new Mat4RotY(Math.toRadians(75.0)).mul(new Mat4Transl(0.0, -2.4, 0.0)),
             new Color(0x81C784), registerShape("Torus", true));
+        addItem("Koule", new Sphere(), new Mat4Transl(1.5, 0.0, 0.9),
+            new Color(0xBA68C8), registerShape("Koule", true));
         addItem("Coonsova křivka", Curve.coons(), new Mat4Identity(),
             Color.lightGray, registerShape("Coonsova křivka", false));
     }
